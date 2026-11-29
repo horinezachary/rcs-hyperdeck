@@ -1,0 +1,22 @@
+{
+  "id": "hyperdeck",
+  "name": "HyperDeck",
+  "version": "0.1.0",
+  "description": "Watch and play Blackmagic HyperDecks, with recording time and disk alerts",
+  "icon": "assets/icon.svg",
+  "theme": { "accent": "#FFA200", "light": { "accent": "#B86E00" } },
+  "apiVersion": 1,
+  "entry": "dist/index.js",
+  "ui": "ui",
+  "configSchema": "config.schema.json",
+  "defaults": "config.defaults.json",
+  "web": {
+    "ui": "web",
+    "pages": [
+      { "id": "decks", "label": "Decks" },
+      { "id": "clips", "label": "Clips" },
+      { "id": "alerts", "label": "Alerts" },
+      { "id": "setup", "label": "Setup" }
+    ]
+  }
+}

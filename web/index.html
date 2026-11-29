@@ -1,0 +1,361 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { padding: 24px; }
+      section { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; }
+      header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+      h2 { margin: 0; font-size: 19px; }
+      h3 { margin: 0; font-size: 15px; color: var(--rcs-muted); font-weight: 600; }
+      .grow { flex: 1; }
+      p, .note { margin: 0; color: var(--rcs-muted); font-size: 15px; line-height: 1.5; }
+      .card { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .card.rec { border-color: #C8281E; background: color-mix(in srgb, #C8281E 7%, var(--rcs-surface)); }
+      .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .ok { --sev: var(--rcs-ok); } .warning { --sev: var(--rcs-warn); } .critical { --sev: var(--rcs-error); } .unknown, .info { --sev: var(--rcs-muted); }
+      .pill { height: 28px; padding: 0 12px; border-radius: 14px; font: 700 13px var(--rcs-font); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+        color: var(--sev); background: color-mix(in srgb, var(--sev) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sev) 40%, transparent); }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 5px; background: var(--sev); flex: none; }
+      .st { font: 700 12px var(--rcs-font); letter-spacing: 0.07em; padding: 4px 9px; border-radius: 6px; white-space: nowrap; color: var(--rcs-muted); border: 1px solid currentColor; }
+      .st.record { color: #fff; background: #C8281E; border-color: #C8281E; }
+      .st.play { color: #fff; background: #1F8A4C; border-color: #1F8A4C; }
+      .st.off { color: var(--rcs-error); }
+      input[type=text], input[type=number] { min-height: 44px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text);
+        padding: 0 12px; font: 16px var(--rcs-font); min-width: 0; box-sizing: border-box; }
+      input:focus { outline: 2px solid var(--rcs-accent); border-color: transparent; }
+      label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--rcs-muted); }
+      table { width: 100%; border-collapse: collapse; }
+      th { text-align: left; font-size: 13px; font-weight: 600; color: var(--rcs-muted); padding: 8px; border-bottom: 1px solid var(--rcs-border); white-space: nowrap; }
+      td { padding: 7px 8px; border-bottom: 1px solid var(--rcs-border); font-size: 15px; vertical-align: middle; overflow-wrap: anywhere; }
+      td.mono { font-family: var(--rcs-mono); color: var(--rcs-muted); white-space: nowrap; }
+      td.fit { width: 1%; white-space: nowrap; }
+      tr.cur td { color: var(--rcs-accent); font-weight: 600; }
+      /* Tables fit their card: long names wrap, and narrow cards stack each row instead of scrolling sideways. */
+      .tw { min-width: 0; container: tw / inline-size; }
+      @container tw (max-width: 720px) {
+        .tw table, .tw tbody, .tw tr { display: block; }
+        .tw tr:has(th) { display: none; }
+        .tw tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--rcs-border); }
+        .tw td { display: block; padding: 0; border: 0; min-width: 0; }
+        .tw td.fit { width: auto; margin-left: auto; }
+      }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 16px; }
+      .deck .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .deck .n { font-size: 19px; font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .deck .tc { font: 600 36px var(--rcs-mono); letter-spacing: 0.02em; }
+      dl.kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 14px; }
+      dl.kv dt { color: var(--rcs-muted); }
+      dl.kv dd { margin: 0; font-family: var(--rcs-mono); overflow-wrap: anywhere; }
+      dl.kv dd.warning, dl.kv dd.critical { color: var(--sev); font-weight: 700; }
+      .alert { font-size: 14px; color: var(--sev); display: flex; gap: 8px; align-items: center; }
+      .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
+      .toggle { display: flex; align-items: center; gap: 14px; font-size: 16px; }
+      .acts { flex-wrap: nowrap; justify-content: flex-end; }
+      .recname { flex: 1; min-width: min(220px, 100%); }
+    </style>
+  </head>
+  <body>
+    <section id="page-decks">
+      <header><span class="pill" id="overall"><span class="dot"></span><span id="overallText"></span></span><span class="note" id="sub"></span></header>
+      <p id="readOnly" class="note" hidden>Read only. Turn on Allow controls in Setup to play, stop, record and cue from here.</p>
+      <div class="grid" id="decks"></div>
+    </section>
+
+    <section id="page-clips" hidden>
+      <div id="clipCards" style="display: flex; flex-direction: column; gap: 16px"></div>
+    </section>
+
+    <section id="page-alerts" hidden>
+      <div class="two">
+        <div class="card"><h3 id="alertsHead">Active alerts</h3><div class="tw"><table id="alertTable"></table></div></div>
+        <div class="card"><h3>Event log</h3><div class="tw"><table id="eventTable"></table></div></div>
+      </div>
+    </section>
+
+    <section id="page-setup" hidden>
+      <div class="two">
+        <div class="card">
+          <h3>Add a deck</h3>
+          <div class="row">
+            <label class="f" style="flex: 2; min-width: 180px">IP address or host name<input type="text" id="host" placeholder="10.10.30.40" /></label>
+            <label class="f" style="width: 110px">Port<input type="number" id="port" placeholder="9993" min="1" max="65535" /></label>
+          </div>
+          <label class="f">Label (optional)<input type="text" id="label" maxlength="40" placeholder="The deck's own name" /></label>
+          <div class="row"><rcs-button id="add" variant="primary">Add deck</rcs-button></div>
+          <p>HyperDecks from before 2023 take one controller at a time. If an ATEM switcher, Companion or another unit is connected, the deck refuses this module and shows as in use here. Free the deck, then press Reconnect. The module never retries on its own, so it can't take a deck away from a switcher.</p>
+        </div>
+        <div class="card">
+          <h3>Alerts and controls</h3>
+          <label class="f">Warn below this many minutes of recording time (1 to 240)<input type="number" id="timeLeft" min="1" max="240" /></label>
+          <label class="toggle"><rcs-toggle id="allowControls" label="Allow controls"></rcs-toggle>Allow controls</label>
+          <p>Off: the module only reads. On: the panel keys, the panel and this page can play, stop, cue clips, set loop and single clip, change slot and record. Record, and stopping a recording, always ask first. The module never formats a disk and never turns a deck's remote control on. Commands have only been tried against the simulator.</p>
+          <p>Named saves hold the deck list, the time-left limit and Allow controls. Restoring one never sends anything to a deck.</p>
+        </div>
+      </div>
+      <div class="card"><h3 id="listHead">Decks</h3><div class="tw"><table id="deckTable"></table></div></div>
+    </section>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="danger">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const PAGES = ['decks', 'clips', 'alerts', 'setup'];
+      const SEV = { ok: 'OK', warning: 'Warning', critical: 'Critical', unknown: 'Unknown' };
+      const STATUS = { record: 'RECORDING', play: 'PLAYING', stopped: 'STOPPED', preview: 'PREVIEW', forward: 'FORWARD', rewind: 'REWIND', jog: 'JOG', shuttle: 'SHUTTLE' };
+      let s = null;
+      let page = 'decks';
+      const clipLists = {};
+      const recNames = {};
+      let onYes = null;
+
+      function el(tag, attrs = {}, text) {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v != null) e.setAttribute(k, String(v));
+        }
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      const button = (text, variant, fn, disabled) => {
+        const b = el('rcs-button', { size: 'small', variant, disabled: !!disabled }, text);
+        b.addEventListener('click', () => { if (!disabled) fn(); });
+        return b;
+      };
+      function ask(text, ok, variant, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = ok;
+        $('yes').setAttribute('variant', variant);
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => { $('confirm').close(); onYes?.(); };
+      const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+      const left = (sec) => { if (sec == null) return '–'; const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m` : `${Math.max(0, Math.floor(sec))}s`; };
+      const isRec = (d) => d.connection === 'connected' && d.status === 'record';
+      const isPlay = (d) => d.connection === 'connected' && ['play', 'forward', 'rewind', 'shuttle'].includes(d.status);
+      const control = (d, req) => rcs.send({ type: 'control', deck: d.id, req, from: 'web' });
+      const stateOf = (d) => d.connection === 'busy' ? ['IN USE', 'off'] : d.connection !== 'connected' ? [d.connection === 'connecting' ? 'CONNECTING' : 'OFFLINE', 'off'] : [STATUS[d.status] ?? d.status.toUpperCase(), d.status === 'record' ? 'record' : isPlay(d) ? 'play' : ''];
+      const timeSev = (d) => d.alerts.find((a) => a.rule === 'time')?.severity ?? '';
+
+      const emptyRow = (text, span = 3) => {
+        const tr = el('tr');
+        tr.append(el('td', { colspan: span }, text));
+        return tr;
+      };
+
+      function show(p) {
+        page = PAGES.includes(p) ? p : 'decks';
+        for (const x of PAGES) $('page-' + x).hidden = x !== page;
+        draw();
+      }
+
+      function draw() {
+        if (!s) return;
+        // Leave a field the operator is typing in alone.
+        const typing = document.activeElement?.tagName === 'INPUT';
+        ({ decks: drawDecks, clips: drawClips, alerts: drawAlerts, setup: () => !typing && drawSetup() })[page]();
+      }
+
+      function drawDecks() {
+        $('overall').className = 'pill ' + s.severity;
+        $('overallText').textContent = s.decks.length ? (s.severity === 'ok' ? 'All OK' : `${SEV[s.severity]}${s.alerts.length ? ` · ${s.alerts.length} alert${s.alerts.length > 1 ? 's' : ''}` : ''}`) : 'No decks';
+        const rec = s.decks.filter(isRec).length;
+        $('sub').textContent = `${s.decks.length} deck${s.decks.length === 1 ? '' : 's'}${rec ? ` · ${rec} recording` : ''}`;
+        $('readOnly').hidden = s.allowControls || !s.decks.length;
+        const box = $('decks');
+        // Keep a record name being typed.
+        const focused = document.activeElement?.dataset?.deck;
+        if (focused) return;
+        box.replaceChildren();
+        if (!s.decks.length) box.append(el('p', {}, 'No decks yet. Add one in Setup.'));
+        for (const d of s.decks) box.append(deckCard(d));
+      }
+
+      function deckCard(d) {
+        const c = el('div', { class: 'card deck ' + d.severity + (isRec(d) ? ' rec' : '') });
+        const top = el('div', { class: 'top' });
+        const [st, cls] = stateOf(d);
+        top.append(el('span', { class: 'dot' }), el('span', { class: 'n' }, d.name), el('span', { class: 'st ' + cls }, st));
+        c.append(top);
+        if (d.connection === 'connected') c.append(el('div', { class: 'tc' }, d.displayTimecode || d.timecode || '--:--:--:--'));
+        const kv = el('dl', { class: 'kv' });
+        const row = (k, v, cls) => kv.append(el('dt', {}, k), el('dd', cls ? { class: cls } : {}, v || '–'));
+        row('Address', `${d.host}${d.port !== 9993 ? ':' + d.port : ''}`);
+        if (d.connection === 'connected') {
+          row('Model', [d.model, d.softwareVersion && `software ${d.softwareVersion}`, d.protocolVersion && `protocol ${d.protocolVersion}`].filter(Boolean).join(' · '));
+          row('Clip', d.clip ? `${d.clip.id} of ${d.clipCount} · ${d.clip.name} · ${d.clip.duration}` : d.clipCount ? `${d.clipCount} clip${d.clipCount === 1 ? '' : 's'}` : 'No clips');
+          row('Play', [d.speed && d.speed !== 100 && isPlay(d) ? `${d.speed}%` : '', d.loop ? 'loop' : '', d.singleClip ? 'single clip' : ''].filter(Boolean).join(' · ') || 'normal');
+          for (const x of d.slots) row(`Slot ${x.id}${x.id === d.slotId ? ' (active)' : ''}`, x.status === 'mounted' ? `${x.volumeName || 'disk'} · ${left(x.recordingTime)} left` : x.status, x.id === d.slotId ? timeSev(d) : '');
+          row('Format', [d.formatName, d.inputVideoFormat && d.inputVideoFormat !== d.videoFormat ? `input ${d.inputVideoFormat}` : '', d.videoInput, d.fileFormat].filter(Boolean).join(' · '));
+          row('Remote', d.remote === null ? 'unknown' : d.remote ? 'on' : 'off: the deck takes no commands');
+        } else row('Status', d.connection === 'busy' ? 'Another controller is connected. Free the deck, then Reconnect in Setup.' : d.lastError || 'Connecting');
+        c.append(kv);
+        for (const a of d.alerts) {
+          const r = el('div', { class: 'alert ' + a.severity });
+          r.append(el('span', { class: 'dot' }), a.message.replace(`${d.name}: `, ''));
+          c.append(r);
+        }
+        if (s.allowControls && d.connection === 'connected') c.append(...controls(d));
+        return c;
+      }
+
+      function controls(d) {
+        const rec = isRec(d);
+        const dis = rec;
+        const a = el('div', { class: 'row' });
+        a.append(
+          button('Play', 'primary', () => control(d, { action: 'play' }), rec || !d.clipCount),
+          button(rec ? 'Stop recording' : 'Stop', rec ? 'danger' : undefined, () => (rec ? ask(`Stop recording on ${d.name}?`, 'Stop recording', 'danger', () => control(d, { action: 'stop' })) : control(d, { action: 'stop' })), !d.status || d.status === 'stopped'),
+          button('◀ Clip', undefined, () => control(d, { action: 'step', by: -1 }), dis || !d.clipCount || (d.clipId ?? 1) <= 1),
+          button('Clip ▶', undefined, () => control(d, { action: 'step', by: 1 }), dis || !d.clipCount || (d.clipId ?? 0) >= d.clipCount),
+          button(`Loop ${d.playLoop ? 'on' : 'off'}`, d.playLoop ? 'primary' : undefined, () => control(d, { action: 'loop', value: !d.playLoop }), dis),
+          button(`Single clip ${d.playSingle ? 'on' : 'off'}`, d.playSingle ? 'primary' : undefined, () => control(d, { action: 'single', value: !d.playSingle }), dis)
+        );
+        if (d.nextSlot) a.append(button(`Use slot ${d.nextSlot}`, undefined, () => control(d, { action: 'slot', slot: d.nextSlot }), dis));
+        const out = [a];
+        if (d.held) out.push(el('p', {}, 'Loop and single clip apply at the next Play.'));
+        const r = el('div', { class: 'row' });
+        const name = el('input', { type: 'text', class: 'recname', maxlength: 64, placeholder: 'Clip name (optional)', 'aria-label': 'Clip name', 'data-deck': d.id });
+        name.value = recNames[d.id] ?? '';
+        name.oninput = () => (recNames[d.id] = name.value);
+        name.onblur = () => setTimeout(draw, 0);
+        r.append(
+          name,
+          button(rec ? 'Recording' : 'Record', 'danger', () => {
+            const n = (recNames[d.id] ?? '').trim();
+            ask(`Start recording on ${d.name}${n ? ` as “${n}”` : ''}? It records to slot ${d.slotId ?? '?'} (${left(d.timeLeft)} left).`, 'Record', 'danger', () => control(d, { action: 'record', ...(n ? { name: n } : {}) }));
+          }, rec || d.timeLeft === 0)
+        );
+        out.push(r);
+        return out;
+      }
+
+      function drawClips() {
+        const box = $('clipCards');
+        box.replaceChildren();
+        if (!s.decks.length) box.append(el('p', {}, 'No decks yet. Add one in Setup.'));
+        for (const d of s.decks) {
+          const c = el('div', { class: 'card' });
+          const top = el('div', { class: 'row' });
+          const [st, cls] = stateOf(d);
+          const list = clipLists[d.id]?.clips ?? [];
+          const count = clipLists[d.id]?.count ?? d.clipCount;
+          top.append(el('h2', {}, d.name), el('span', { class: 'st ' + cls }, st), el('span', { class: 'note' }, `${count} clip${count === 1 ? '' : 's'}${count > list.length ? ` · first ${list.length} shown` : ''}${d.slotId ? ` · slot ${d.slotId}` : ''}`));
+          c.append(top);
+          const can = s.allowControls && d.connection === 'connected' && !isRec(d);
+          const tw = el('div', { class: 'tw' });
+          const t = el('table');
+          const h = el('tr');
+          for (const x of ['#', 'Name', 'Start', 'Length', '']) h.append(el('th', {}, x));
+          t.append(h);
+          for (const x of list) {
+            const tr = el('tr', { class: x.id === d.clipId ? 'cur' : '' });
+            const cue = el('td', { class: 'fit' });
+            if (can) cue.append(button(x.id === d.clipId ? 'Cued' : 'Cue', undefined, () => control(d, { action: 'goto', clip: x.id }), x.id === d.clipId));
+            tr.append(el('td', { class: 'mono fit' }, String(x.id)), el('td', {}, x.name), el('td', { class: 'mono fit' }, x.start), el('td', { class: 'mono fit' }, x.duration), cue);
+            t.append(tr);
+          }
+          tw.append(t);
+          if (list.length) c.append(tw);
+          else c.append(el('p', {}, d.connection === 'connected' ? 'No clips on this disk.' : 'Not connected.'));
+          box.append(c);
+        }
+      }
+
+      function drawAlerts() {
+        $('alertsHead').textContent = `Active alerts · ${s.alerts.length}`;
+        const t = $('alertTable');
+        t.replaceChildren();
+        if (!s.alerts.length) t.append(emptyRow('No active alerts'));
+        for (const a of s.alerts) {
+          const tr = el('tr', { class: a.severity });
+          const sev = el('td', { class: 'fit' });
+          sev.append(el('span', { class: 'pill ' + a.severity }, a.severity.toUpperCase()));
+          tr.append(sev, el('td', {}, a.message), el('td', { class: 'mono fit' }, ago(a.since)));
+          t.append(tr);
+        }
+        const ev = $('eventTable');
+        ev.replaceChildren();
+        if (!s.events.length) ev.append(emptyRow('Nothing yet'));
+        for (const e of s.events) {
+          const tr = el('tr', { class: e.level });
+          const lv = el('td', { class: 'fit' });
+          lv.append(el('span', { class: 'dot' }));
+          tr.append(el('td', { class: 'mono fit' }, clock(e.at)), lv, el('td', {}, e.message));
+          ev.append(tr);
+        }
+      }
+
+      function drawSetup() {
+        $('allowControls').checked = s.allowControls;
+        $('timeLeft').value = String(s.limits.timeLeftMinutes);
+        $('listHead').textContent = `Decks · ${s.entries.length} of 8`;
+        const t = $('deckTable');
+        t.replaceChildren();
+        const h = el('tr');
+        for (const x of ['', 'Label', 'Address', 'Deck', '']) h.append(el('th', {}, x));
+        t.append(h);
+        if (!s.entries.length) t.append(emptyRow('None yet', 5));
+        s.entries.forEach((e, i) => {
+          const d = s.decks.find((x) => x.id === e.id);
+          const tr = el('tr', { class: d?.severity ?? 'unknown' });
+          const dot = el('td', { class: 'fit' });
+          dot.append(el('span', { class: 'dot' }));
+          const lab = el('td');
+          const name = el('input', { type: 'text', maxlength: 40, placeholder: d?.deckName || d?.model || 'Label', 'aria-label': 'Label' });
+          name.value = e.label;
+          name.onchange = () => rcs.send({ type: 'edit', id: e.id, label: name.value });
+          lab.append(name);
+          const what = !d ? '' : d.connection === 'connected' ? [d.deckName, d.model].filter(Boolean).join(' · ') : d.connection === 'busy' ? 'In use by another controller' : d.lastError || 'Connecting';
+          const acts = el('td', { class: 'fit' });
+          const row = el('div', { class: 'row acts' });
+          if (d && d.connection !== 'connected') row.append(button('Reconnect', 'primary', () => rcs.send({ type: 'reconnect', id: e.id })));
+          row.append(
+            button('↑', undefined, () => rcs.send({ type: 'move', id: e.id, by: -1 }), i === 0),
+            button('↓', undefined, () => rcs.send({ type: 'move', id: e.id, by: 1 }), i === s.entries.length - 1),
+            button('Remove', 'danger', () => ask(`Remove ${d?.name || e.host} from this module? Nothing changes on the deck.`, 'Remove', 'danger', () => rcs.send({ type: 'remove', id: e.id })))
+          );
+          acts.append(row);
+          tr.append(dot, lab, el('td', { class: 'mono' }, `${e.host}${e.port !== 9993 ? ':' + e.port : ''}`), el('td', {}, what), acts);
+          t.append(tr);
+        });
+      }
+
+      $('add').onclick = () => {
+        rcs.send({ type: 'add', host: $('host').value.trim(), port: $('port').value ? Number($('port').value) : 0, label: $('label').value });
+        $('host').value = $('port').value = $('label').value = '';
+      };
+      $('timeLeft').onchange = () => rcs.send({ type: 'limits', values: { timeLeftMinutes: Number($('timeLeft').value) } });
+      $('allowControls').addEventListener('change', (e) =>
+        e.detail
+          ? ask('Allow commands to the decks? The panel keys, the panel and this page can then play, stop, cue clips, change slot and record. Record, and stopping a recording, always ask first.', 'Allow', 'danger', () => rcs.send({ type: 'allow', on: true }))
+          : rcs.send({ type: 'allow', on: false })
+      );
+      $('no').addEventListener('click', () => s && ($('allowControls').checked = s.allowControls));
+
+      const info = await rcs.ready();
+      rcs.on('page', show);
+      rcs.on('message', (m) => {
+        if (m?.type === 'snapshot') {
+          s = m;
+          draw();
+        } else if (m?.type === 'clips') {
+          clipLists[m.deck] = m;
+          if (page === 'clips') draw();
+        }
+      });
+      show(info.page);
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>
